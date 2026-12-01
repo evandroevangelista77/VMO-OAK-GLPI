@@ -101,6 +101,9 @@ $actions = Menu::button('Portfólio', Menu::url('/front/initiatives.php'), 'ti-a
 if (Access::canCreate()) {
     $actions .= Menu::actionForm('initiative_copy', ['id' => $id], "<button class='btn btn-outline-secondary'><i class='ti ti-copy me-1'></i>Copiar</button>");
 }
+if (Access::canEditInitiative($init) && (Access::canConfigure() || in_array($init['status'], ['brainstorm', 'draft', 'rejected', 'cancelled'], true))) {
+    $actions .= Menu::actionForm('initiative_archive', ['id' => $id], "<button class='btn btn-outline-danger' onclick=\"return confirm('Excluir esta iniciativa? Ela some das listas (fica no log de auditoria).')\"><i class='ti ti-trash me-1'></i>Excluir</button>");
+}
 $canMove = (bool) array_filter(Initiative::TRANSITIONS[$init['status']], fn ($to) => Initiative::canTransition($init, $to));
 if ($canMove) {
     $actions = "<button type='button' class='btn btn-primary' data-bs-toggle='collapse' data-bs-target='#vmo-status' aria-expanded='false'><i class='ti ti-arrows-exchange me-1'></i>Mudar situação</button>" . $actions;
@@ -209,9 +212,9 @@ if ($tab === 'brainstorm') {
     }
     $col = fn (string $label, string $ctl, string $cls) => "<div class='$cls'><label class='form-label'>" . $e($label) . "</label>$ctl</div>";
     $bsInner = "<fieldset $dis><div class='row g-3'>"
-        . $col('Título da ideia *', $input('name', $init['name'], 'required'), 'col-lg-5 col-md-12')
+        . $col('Título da ideia *', $input('name', $init['name'], 'required'), 'col-lg-4 col-md-12')
         . $col('Usuário solicitante', Menu::userPicker('users_id_manager', (int) $init['users_id_manager'], $dis !== ''), 'col-lg-3 col-md-4')
-        . $col('Departamento', "<div class='form-control vmo-ro' title='Altere em Iniciação → Departamentos'>" . $e($deptNames) . "</div>", 'col-lg-2 col-md-4')
+        . $col('Departamento', "<input type='hidden' name='dept_sync' value='1'><select class='form-select vmo-s2' data-ph='Escolha os departamentos' name='departments_ids[]' multiple>" . implode('', array_map(fn ($k, $v) => "<option value='" . (int) $k . "'" . (in_array((int) $k, array_map(fn ($d) => (int) $d['departments_id'], $depts), true) ? ' selected' : '') . '>' . $e($v) . '</option>', array_keys($dopts), $dopts)) . "</select>" . Menu::emptyHint($dopts, 'departamento'), 'col-lg-3 col-md-4')
         . $col('Prioridade', Menu::select('priority', Initiative::PRIORITIES, $init['priority']), 'col-lg-2 col-md-4')
         . "</div><div class='vmo-grid2 vmo-cols2 mt-3'>"
         . $field('Dores do departamento', $area('problem', $init['problem'] ?? '', 3, 'O que não funciona hoje e o que isso gera: atraso, retrabalho, falhas...'))

@@ -134,6 +134,28 @@ class Department
         return $id;
     }
 
+    /** Deixa a iniciativa associada exatamente aos departamentos informados (novos entram como beneficiário). */
+    public static function sync(int $initiativeId, array $ids): void
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        $have = [];
+        foreach (self::forInitiative($initiativeId) as $a) {
+            $have[(int) $a['departments_id']][] = (int) $a['id'];
+        }
+        foreach ($have as $dep => $rows) {
+            if (!in_array($dep, $ids, true)) {
+                foreach ($rows as $rid) {
+                    self::dissociate($rid);
+                }
+            }
+        }
+        foreach ($ids as $dep) {
+            if (!isset($have[$dep])) {
+                self::associate($initiativeId, $dep, 'beneficiary', '0', 0);
+            }
+        }
+    }
+
     public static function dissociate(int $id): void
     {
         global $DB;

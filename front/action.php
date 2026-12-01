@@ -56,6 +56,9 @@ try {
             $id = $int('id');
             if ($id > 0) {
                 Initiative::update($id, $p, $int('version'));
+                if (!empty($p['dept_sync'])) {
+                    Department::sync($id, (array) ($p['departments_ids'] ?? []));
+                }
                 $message = 'Iniciativa atualizada.';
             } else {
                 $id = Initiative::create($p);

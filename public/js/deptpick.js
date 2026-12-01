@@ -32,13 +32,22 @@
       }
     });
   }
+  function initPlain() {
+    if (!(window.jQuery && jQuery.fn.select2)) { return; }
+    document.querySelectorAll('select.vmo-s2:not([data-ok])').forEach(function (sel) {
+      sel.setAttribute('data-ok', '1');
+      if (!sel.disabled && !sel.closest('fieldset[disabled]')) {
+        jQuery(sel).select2({ width: '100%', placeholder: sel.getAttribute('data-ph') || 'Escolha', closeOnSelect: false });
+      }
+    });
+  }
   document.addEventListener('submit', function (ev) {
     ev.target.querySelectorAll && ev.target.querySelectorAll('.vmo-dept').forEach(sync);
   }, true);
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { init(); });
+    document.addEventListener('DOMContentLoaded', function () { init(); initPlain(); });
   } else {
-    init();
+    init(); initPlain();
   }
   window.vmoDeptInit = init;
 })();

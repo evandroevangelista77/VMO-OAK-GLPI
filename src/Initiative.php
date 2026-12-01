@@ -364,8 +364,8 @@ class Initiative
     {
         global $DB;
         $cur = self::load($id, true);
-        if (!in_array($cur['status'], ['brainstorm', 'draft', 'rejected', 'cancelled'], true)) {
-            throw new RuleException('Só brainstorms, rascunhos, rejeitadas e canceladas podem ser arquivadas. Cancele a iniciativa antes.');
+        if (!Access::canConfigure() && !in_array($cur['status'], ['brainstorm', 'draft', 'rejected', 'cancelled'], true)) {
+            throw new RuleException('Só brainstorms, rascunhos, rejeitadas e canceladas podem ser excluídas. Cancele a iniciativa antes (ou peça ao administrador do VMO).');
         }
         $DB->update(self::getTable(), ['is_deleted' => 1, 'date_mod' => Db::now()], ['id' => $id]);
         Audit::log('Initiative', $id, 'archive', [], (int) $cur['version'], (int) $cur['entities_id']);
