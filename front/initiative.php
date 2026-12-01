@@ -101,7 +101,9 @@ $actions = Menu::button('Portfólio', Menu::url('/front/initiatives.php'), 'ti-a
 if (Access::canCreate()) {
     $actions .= Menu::actionForm('initiative_copy', ['id' => $id], "<button class='btn btn-outline-secondary'><i class='ti ti-copy me-1'></i>Copiar</button>");
 }
-if (Access::canEditInitiative($init) && (Access::canConfigure() || in_array($init['status'], ['brainstorm', 'draft', 'rejected', 'cancelled'], true))) {
+$canDel = Access::canEditInitiative($init) && (Access::canConfigure() || in_array($init['status'], ['brainstorm', 'draft', 'rejected', 'cancelled'], true));
+$delBtn = fn (string $cls) => Menu::actionForm('initiative_archive', ['id' => $id], "<button class='btn $cls' onclick=\"return confirm('Excluir esta iniciativa? Ela some das listas (fica no log de auditoria).')\"><i class='ti ti-trash me-1'></i>Excluir iniciativa</button>");
+if ($canDel) {
     $actions .= Menu::actionForm('initiative_archive', ['id' => $id], "<button class='btn btn-outline-danger' onclick=\"return confirm('Excluir esta iniciativa? Ela some das listas (fica no log de auditoria).')\"><i class='ti ti-trash me-1'></i>Excluir</button>");
 }
 $canMove = (bool) array_filter(Initiative::TRANSITIONS[$init['status']], fn ($to) => Initiative::canTransition($init, $to));
@@ -222,7 +224,7 @@ if ($tab === 'brainstorm') {
         . $field('Brainstorm: ideias, participantes e discussão', $area('brainstorm_notes', $init['brainstorm_notes'] ?? '', 3))
         . $field('Oportunidade que nasceu do brainstorm', $area('opportunity', $init['opportunity'] ?? '', 3))
         . "</div></fieldset>";
-    echo "<div class='card mb-3'><div class='card-header'><h3 class='card-title'>Registro de brainstorm</h3><div class='card-actions small text-secondary'>versão " . (int) $init['version'] . " · " . $e(Menu::datetime($init['date_mod'])) . "</div></div><div class='card-body'>"
+    echo "<div class='card mb-3'><div class='card-header'><h3 class='card-title'>Registro de brainstorm</h3><div class='card-actions small text-secondary d-flex align-items-center gap-3'>versão " . (int) $init['version'] . " · " . $e(Menu::datetime($init['date_mod'])) . ($canDel ? $delBtn('btn-sm btn-outline-danger') : '') . "</div></div><div class='card-body'>"
         . ($init['status'] === 'brainstorm' ? "<div class='alert alert-warning py-2'>Esta iniciativa está na <b>captura</b>. Registre a oportunidade e use \"Mudar situação\" (no alto) para formalizá-la: o planejamento começa e o rascunho do TAP é composto.</div>" : '')
         . $form('initiative_save', ['id' => $id, 'version' => $init['version'], 'return' => $self], $bsInner, $dis ? '' : 'Salvar registro de brainstorm')
         . "</div></div>";
