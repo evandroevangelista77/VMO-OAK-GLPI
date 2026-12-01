@@ -102,9 +102,9 @@ if (Access::canCreate()) {
     $actions .= Menu::actionForm('initiative_copy', ['id' => $id], "<button class='btn btn-outline-secondary'><i class='ti ti-copy me-1'></i>Copiar</button>");
 }
 $canDel = Access::canEditInitiative($init) && (Access::canConfigure() || in_array($init['status'], ['brainstorm', 'draft', 'rejected', 'cancelled'], true));
-$delBtn = fn (string $cls) => Menu::actionForm('initiative_archive', ['id' => $id], "<button class='btn $cls' onclick=\"return confirm('Excluir esta iniciativa? Ela some das listas (fica no log de auditoria).')\"><i class='ti ti-trash me-1'></i>Excluir iniciativa</button>");
+$delBtn = fn (string $cls) => Menu::actionForm('initiative_archive', ['id' => $id], "<button class='btn $cls' onclick=\"return confirm('Excluir esta iniciativa? Ela some das listas (fica no log de auditoria).')\"><i class='ti ti-trash me-1'></i>Excluir</button>");
 if ($canDel) {
-    $actions .= Menu::actionForm('initiative_archive', ['id' => $id], "<button class='btn btn-outline-danger' onclick=\"return confirm('Excluir esta iniciativa? Ela some das listas (fica no log de auditoria).')\"><i class='ti ti-trash me-1'></i>Excluir</button>");
+    $actions .= $delBtn('btn-outline-danger');
 }
 $canMove = (bool) array_filter(Initiative::TRANSITIONS[$init['status']], fn ($to) => Initiative::canTransition($init, $to));
 if ($canMove) {
