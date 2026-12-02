@@ -232,7 +232,7 @@ if ($tab === 'brainstorm') {
     $bsInner = "<fieldset $dis><div class='row g-3'>"
         . $col('Título da ideia *', $input('name', $init['name'], 'required'), 'col-lg-4 col-md-12')
         . $col('Usuário solicitante', Menu::userPicker('users_id_manager', (int) $init['users_id_manager'], $dis !== ''), 'col-lg-3 col-md-4')
-        . $col('Departamento', "<input type='hidden' name='dept_sync' value='1'><select class='form-select vmo-s2' data-ph='Escolha os departamentos' name='departments_ids[]' multiple>" . implode('', array_map(fn ($k, $v) => "<option value='" . (int) $k . "'" . (in_array((int) $k, array_map(fn ($d) => (int) $d['departments_id'], $depts), true) ? ' selected' : '') . '>' . $e($v) . '</option>', array_keys($dopts), $dopts)) . "</select>" . Menu::emptyHint($dopts, 'departamento'), 'col-lg-3 col-md-4')
+        . $col('Departamento', $dis !== '' ? "<div class='form-control vmo-ro'>" . $e($deptNames) . '</div>' : "<input type='hidden' name='dept_sync' value='1'><select class='form-select vmo-s2' data-ph='Escolha os departamentos' name='departments_ids[]' multiple>" . implode('', array_map(fn ($k, $v) => "<option value='" . (int) $k . "'" . (in_array((int) $k, array_map(fn ($d) => (int) $d['departments_id'], $depts), true) ? ' selected' : '') . '>' . $e($v) . '</option>', array_keys($dopts), $dopts)) . "</select>" . Menu::emptyHint($dopts, 'departamento'), 'col-lg-3 col-md-4')
         . $col('Prioridade', Menu::select('priority', Initiative::PRIORITIES, $init['priority']), 'col-lg-2 col-md-4')
         . "</div><div class='vmo-grid2 vmo-cols2 mt-3'>"
         . $field('Dores do departamento', $area('problem', $init['problem'] ?? '', 3, 'O que não funciona hoje e o que isso gera: atraso, retrabalho, falhas...'))

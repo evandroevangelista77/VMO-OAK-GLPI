@@ -530,3 +530,14 @@ fieldset:disabled .vmo-sc-opt { cursor: default; }
 .vmo-scp b { font-size: 1.05rem; }
 .vmo-scp small { font-size: .64rem; text-transform: uppercase; letter-spacing: .04em; opacity: .9; }
 .vmo-scp.none { color: var(--tblr-secondary); background: transparent; box-shadow: inset 0 0 0 1px var(--tblr-border-color); }
+
+/* ---- avisos da ficha: fonte menor e padronizada, uma única cor de destaque ---- */
+.vmo-ficha .alert {
+  display: block; font-size: .82rem; line-height: 1.45; padding: .5rem .75rem; margin-bottom: .75rem;
+  color: var(--tblr-secondary); background: var(--tblr-bg-surface-secondary, transparent);
+  border: 1px solid var(--tblr-border-color); border-left: 3px solid var(--tblr-primary); border-radius: var(--tblr-border-radius);
+  box-shadow: none;
+}
+.vmo-ficha .alert b, .vmo-ficha .alert strong, .vmo-ficha .alert a { color: var(--tblr-primary); font-weight: 600; }
+.vmo-ficha .alert .ti { color: var(--tblr-primary); }
+.vmo-ficha .alert::before, .vmo-ficha .alert .alert-icon { display: none; }
