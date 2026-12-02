@@ -26,7 +26,7 @@ class Escalation
         'requisicao_parada'          => ['Requisição sem triagem', 2, 'Chamado novo de requisição sem iniciativa além do prazo.'],
         'ideia_parada'               => ['Ideia do portal sem triagem', 2, 'Ideia enviada pelo Portal OAK sem iniciativa nem resposta além do prazo.'],
         'tarefa_prazo'               => ['Tarefa com prazo vencido', 3, 'Tarefa do VMO não concluída que chegou a 100% do prazo (aos 80% o responsável recebe aviso em pop-up). Escala o Gestor do VMO.'],
-        'dono_acima_limite'          => ['Dono acima do limite de iniciativas', 3, 'Dono executivo com mais iniciativas em execução do que o limite acordado.'],
+        'dono_acima_limite'          => ['Gestor acima do limite de iniciativas', 3, 'Gestor da iniciativa com mais iniciativas em execução do que o limite acordado.'],
     ];
 
     /** Prazos (dias) editáveis em Configuração → Escalonamento. */
@@ -177,18 +177,18 @@ class Escalation
                     '/plugins/vmo/front/request.php?intake=' . (int) $k['id'], (int) $k['entities_id']);
             }
         }
-        // 10. dono acima do limite
+        // 10. gestor acima do limite
         $limit = Committee::wipLimit();
         $by = [];
         foreach ($running as $i) {
-            [$ok, $on] = Committee::owner($i);
+            [$ok, $on] = Committee::manager($i);
             $by[$ok]['name'] = $on;
             $by[$ok]['n'] = ($by[$ok]['n'] ?? 0) + 1;
             $by[$ok]['entity'] = (int) $i['entities_id'];
         }
         foreach ($by as $ok => $o) {
             if ($o['n'] > $limit && $o['name'] !== '') {
-                $out[] = self::item('dono_acima_limite', 'owner:' . $ok, $o['name'] . ': ' . $o['n'] . ' iniciativas em execução (limite ' . $limit . ')', 3, ['Dono' => $o['name'], 'Em execução' => (string) $o['n'], 'Limite' => (string) $limit], '/plugins/vmo/front/committee.php', $o['entity']);
+                $out[] = self::item('dono_acima_limite', 'owner:' . $ok, $o['name'] . ': ' . $o['n'] . ' iniciativas em execução (limite ' . $limit . ')', 3, ['Gestor' => $o['name'], 'Em execução' => (string) $o['n'], 'Limite' => (string) $limit], '/plugins/vmo/front/committee.php', $o['entity']);
             }
         }
         return $out;

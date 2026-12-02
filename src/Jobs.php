@@ -16,7 +16,7 @@ class Jobs
 
     public static function cronInfo($name)
     {
-        return ['description' => $name === 'vmonotify' ? 'VMO: avisos de atrasos, medições vencidas e aprovações pendentes' : 'VMO: retenção de relatórios e auditoria'];
+        return ['description' => ['vmonotify' => 'VMO: avisos de atrasos, medições vencidas e aprovações pendentes', 'vmobook' => 'VMO: Book mensal à diretoria'][$name] ?? 'VMO: retenção de relatórios e auditoria'];
     }
 
     /** Avisos de tarefas atrasadas, medições vencidas, aprovações e validações pendentes. */
@@ -58,6 +58,15 @@ class Jobs
     }
 
     /** Expira relatórios gerados e a trilha de auditoria conforme a retenção. */
+    /** Book VMO do mês anterior aos destinatários configurados (uma vez por mês; procedimento 2.059, 6.7). */
+    public static function cronVmobook(CronTask $task): int
+    {
+        [$n, $msg] = BookMailer::send();
+        $task->log($msg);
+        $task->addVolume($n);
+        return $n > 0 ? 1 : 0;
+    }
+
     public static function cronVmoretention(CronTask $task): int
     {
         global $DB;

@@ -413,8 +413,8 @@ class KpiBook
     private function portfolio(): void
     {
         $d = $this->d;
-        $this->page('Visão do portfólio', 'Como as iniciativas se distribuem por fase, perspectiva, faixa e dono executivo.');
-        $y = $this->explain(22, 'Quantas iniciativas há em cada fase do funil, por perspectiva estratégica e faixa, e a carga de cada dono executivo contra o limite de iniciativas em execução.', 'Barras mais longas = mais iniciativas. Donos acima do limite aparecem em vermelho: a capacidade de execução está saturada.');
+        $this->page('Visão do portfólio', 'Como as iniciativas se distribuem por fase, perspectiva, faixa e gestor da iniciativa.');
+        $y = $this->explain(22, 'Quantas iniciativas há em cada fase do funil, por perspectiva estratégica e faixa, e a carga de cada gestor da iniciativa contra o limite de iniciativas em execução.', 'Barras mais longas = mais iniciativas. Donos acima do limite aparecem em vermelho: a capacidade de execução está saturada.');
         $scope = $d['scope'];
         // fases
         $this->section('Iniciativas por fase', 12, $y);
@@ -456,12 +456,12 @@ class KpiBook
             $this->txt(254, $yy, 28, count(array_filter($mine, fn ($r) => $r['status'] === 'running')) . ' / ' . count($mine), 8, true, self::NAVY, 'R');
             $yy += 6.4;
         }
-        // dono executivo
+        // gestor da iniciativa (capacidade)
         $limit = Committee::wipLimit();
         $owners = [];
         foreach ($scope as $r) {
             if ($r['status'] === 'running') {
-                [$ok, $on] = Committee::owner($r);
+                [$ok, $on] = Committee::manager($r);
                 $owners[$ok] ??= ['name' => $on, 'n' => 0];
                 $owners[$ok]['n']++;
             }
@@ -472,8 +472,8 @@ class KpiBook
             $rows2[] = [$o['name'], (string) $o['n'], (string) $limit, $o['n'] > $limit ? 'ACIMA DO LIMITE' : 'OK'];
         }
         $this->p->SetY(max($yy, $y + 10 + 11 * 6.4) + 4);
-        $this->section('Limite de trabalho em andamento por dono executivo', 12, $this->p->GetY());
-        $this->table([['Dono executivo', 120, 'L'], ['Em execução', 50, 'R'], ['Limite acordado', 50, 'R'], ['Situação', 53, 'L']], $rows2, 'Visão do portfólio', 'Nenhuma iniciativa em execução.', $this->p->GetY() + 9);
+        $this->section('Limite de trabalho em andamento por gestor da iniciativa', 12, $this->p->GetY());
+        $this->table([['Gestor da iniciativa', 120, 'L'], ['Em execução', 50, 'R'], ['Limite acordado', 50, 'R'], ['Situação', 53, 'L']], $rows2, 'Visão do portfólio', 'Nenhuma iniciativa em execução.', $this->p->GetY() + 9);
     }
 
     /** Roadmap de integração: todas as iniciativas em volta do núcleo, pelo Status de entrega. */

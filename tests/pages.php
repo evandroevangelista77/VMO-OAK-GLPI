@@ -118,6 +118,11 @@ $pages = [
     'config.php' => [[], 'Diagnóstico'],
     'config.php?hierarquia' => [[], 'Subordinado a'],
     'config.php?categorias' => [[], 'Categorias de iniciativa'],
+    'config.php?book' => [[], 'Book VMO mensal à diretoria'],
+    'initiative.php?tab=monitor&checkpoint' => [['id' => $id, 'tab' => 'monitor'], 'Prazos: marcos em risco de atraso'],
+    'initiative.php?tab=monitor&aviso' => [['id' => $id, 'tab' => 'monitor'], 'Informar o solicitante'],
+    'committee.php?capacidade' => [[], 'Carga por gestor da iniciativa'],
+    'dashboard.php?capacidade' => [[], 'Capacidade por gestor da iniciativa'],
 ];
 foreach ($pages as $label => [$get, $needle]) {
     [$file] = explode('?', $label);

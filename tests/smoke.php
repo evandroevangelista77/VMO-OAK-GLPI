@@ -278,7 +278,7 @@ Initiative::transition($id, 'running');
 Initiative::transition($id, 'delivered');
 Initiative::transition($id, 'measuring');
 $rejects('encerrar com horizonte em andamento exige dispensa justificada', fn () => Initiative::transition($id, 'closed'), 'horizonte');
-Initiative::transition($id, 'closed', 'Dispensa formal do restante');
+Initiative::transition($id, 'closed', 'Dispensa formal do restante', ['result_value' => '12', 'result_verdict' => 'partial']);
 $ok('iniciativa encerrada', Db::row('initiatives', $id)['status'] === 'closed');
 $rejects('iniciativa encerrada não aceita edição', fn () => Initiative::update($id, ['name' => 'x'], (int) Db::row('initiatives', $id)['version']), 'encerrada');
 Initiative::transition($id, 'running', 'Reabertura de teste');

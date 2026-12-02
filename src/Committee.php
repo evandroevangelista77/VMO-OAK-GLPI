@@ -6,7 +6,7 @@ use Session;
 
 /**
  * Governança do Comitê Estratégico: checkpoints quinzenais, ata de decisões, farol calculado e
- * limite de iniciativas em execução por dono executivo (regras da planilha do Portfólio Estratégico).
+ * limite de iniciativas em execução por gestor da iniciativa (regras da planilha do Portfólio Estratégico).
  */
 class Committee
 {
@@ -27,6 +27,13 @@ class Committee
             return ['u' . (int) $r['users_id_sponsor'], Db::userName((int) $r['users_id_sponsor']), (int) $r['users_id_sponsor']];
         }
         return ['0', 'Sem dono executivo', 0];
+    }
+
+    /** Gestor da iniciativa: base da capacidade (limite de iniciativas em execução, procedimento 2.059, 6.8). @return array{0:string,1:string,2:int} */
+    public static function manager(array $r): array
+    {
+        $u = (int) ($r['users_id_manager'] ?? 0);
+        return $u > 0 ? ['u' . $u, Db::userName($u), $u] : ['0', 'Sem gestor definido', 0];
     }
 
     public static function wipLimit(): int
@@ -54,15 +61,106 @@ class Committee
             throw new RuleException('O % de avanço deve estar entre 0 e 100.');
         }
         $block = Db::text($in['blocker'] ?? '', 4000);
+        // próximos passos: ação + responsável (até 5 linhas)
+        $steps = [];
+        foreach ((array) ($in['ns_action'] ?? []) as $k => $a) {
+            $a = Db::text((string) $a, 500);
+            if ($a !== '') {
+                $steps[] = ['a' => $a, 'u' => max(0, (int) (((array) ($in['ns_user'] ?? []))[$k] ?? 0))];
+            }
+        }
+        $steps = array_slice($steps, 0, 5);
+        $forecast = Db::date($in['forecast_end'] ?? '');
         $id = Db::insert('checkpoints', [
             'initiatives_id' => $initiativeId, 'checkpoint_date' => $date, 'users_id' => (int) Session::getLoginUserID(), 'progress' => $pct,
             'farol_declared' => isset(self::SIGNALS[$in['farol_declared'] ?? '']) ? $in['farol_declared'] : null,
             'advanced' => Db::text($in['advanced'] ?? '', 4000) ?: null, 'blocker' => $block ?: null, 'has_block' => empty($in['has_block']) ? 0 : 1,
-            'action_needed' => Db::text($in['action_needed'] ?? '', 4000) ?: null, 'needs_committee' => empty($in['needs_committee']) ? 0 : 1, 'date_creation' => Db::now(),
+            'action_needed' => Db::text($in['action_needed'] ?? '', 4000) ?: null, 'needs_committee' => empty($in['needs_committee']) ? 0 : 1,
+            'forecast_end' => $forecast ?: null, 'deadline_risk' => Db::text($in['deadline_risk'] ?? '', 4000) ?: null, 'risks' => Db::text($in['risks'] ?? '', 4000) ?: null,
+            'next_steps' => $steps ? json_encode($steps, JSON_UNESCAPED_UNICODE) : null, 'date_creation' => Db::now(),
         ]);
-        $DB->update(Initiative::getTable(), ['last_update_at' => Db::now()], ['id' => $initiativeId]);
+        // a previsão informada no checkpoint passa a ser a previsão de término da iniciativa (a baseline não muda)
+        $DB->update(Initiative::getTable(), ['last_update_at' => Db::now()] + ($forecast ? ['forecast_end' => $forecast] : []), ['id' => $initiativeId]);
         Audit::log('Checkpoint', $id, 'create', ['data' => $date, 'farol' => $in['farol_declared'] ?? null], 0, (int) $init['entities_id']);
+        if (!empty($in['notify_requester'])) {
+            self::notifyRequester($init, Db::row('checkpoints', $id) ?? []);
+        }
         return $id;
+    }
+
+    /** Passos do checkpoint: [['a' => ação, 'u' => users_id], ...]. */
+    public static function steps(array $cp): array
+    {
+        $s = json_decode((string) ($cp['next_steps'] ?? ''), true);
+        return is_array($s) ? $s : [];
+    }
+
+    /** Texto do checkpoint para o solicitante (acompanhamento do chamado e aviso no Meu Painel). */
+    public static function summary(array $init, array $cp): string
+    {
+        $l = [];
+        $l[] = 'Checkpoint quinzenal de ' . Menu::date($cp['checkpoint_date'] ?? null) . ' · ' . $init['code'] . ' · ' . $init['name'];
+        $l[] = 'Status: ' . ($cp['progress'] === null ? 'avanço não informado' : number_format((float) $cp['progress'], 0) . '% de avanço')
+            . (!empty($cp['farol_declared']) ? ' · saúde ' . (self::SIGNALS[$cp['farol_declared']] ?? '') : '');
+        foreach (['advanced' => 'Entregas', 'deadline_risk' => 'Marcos em risco', 'risks' => 'Riscos e ação prevista', 'blocker' => 'Impedimentos'] as $f => $t) {
+            if (!empty($cp[$f])) {
+                $l[] = "$t: " . $cp[$f];
+            }
+        }
+        if (!empty($cp['forecast_end'])) {
+            $l[] = 'Previsão de término: ' . Menu::date($cp['forecast_end']);
+        }
+        $steps = self::steps($cp);
+        if ($steps) {
+            $l[] = 'Próximos passos:';
+            foreach ($steps as $s) {
+                $l[] = '- ' . $s['a'] . ($s['u'] ? ' (' . Db::userName((int) $s['u']) . ')' : '');
+            }
+        } elseif (!empty($cp['action_needed'])) {
+            $l[] = 'Próximos passos: ' . $cp['action_needed'];
+        }
+        if (!empty($cp['needs_committee'])) {
+            $l[] = 'A iniciativa foi levada ao Comitê para decisão.';
+        }
+        return implode("\n", $l);
+    }
+
+    /**
+     * Informa o solicitante (procedimento 2.059, 5 e 6.4): acompanhamento público nos chamados de origem ainda abertos
+     * (o GLPI notifica o requerente por e-mail) e aviso no Meu Painel do requisitante do TAP. Nunca interrompe o registro.
+     * @return int quantos destinos foram avisados
+     */
+    public static function notifyRequester(array $init, array $cp): int
+    {
+        return $cp ? self::notifyRequesterText($init, self::summary($init, $cp), 'cp:' . (int) $cp['id'], $init['code'] . ': checkpoint quinzenal registrado') : 0;
+    }
+
+    /** Acompanhamento público nos chamados de origem abertos + aviso no Meu Painel do requisitante do TAP. */
+    public static function notifyRequesterText(array $init, string $text, string $dedup, string $title): int
+    {
+        global $DB;
+        $n = 0;
+        try {
+            foreach ($DB->request(['FROM' => Db::t('item_links'), 'WHERE' => ['initiatives_id' => (int) $init['id'], 'itemtype' => 'Ticket']]) as $l) {
+                $t = new \Ticket();
+                if (!$t->getFromDB((int) $l['items_id']) || !empty($t->fields['is_deleted']) || in_array((int) $t->fields['status'], [\CommonITILObject::SOLVED, \CommonITILObject::CLOSED], true)) {
+                    continue;
+                }
+                $f = new \ITILFollowup();
+                if ($f->add(['itemtype' => 'Ticket', 'items_id' => (int) $l['items_id'], 'content' => nl2br(htmlspecialchars($text, ENT_QUOTES)), 'is_private' => 0, 'users_id' => (int) Session::getLoginUserID()])) {
+                    $n++;
+                }
+            }
+        } catch (\Throwable $e) {
+            trigger_error('VMO: acompanhamento do checkpoint não gravado: ' . $e->getMessage(), E_USER_WARNING);
+        }
+        $c = Charter::forInitiative((int) $init['id']);
+        $req = (int) ($c['requester_users_id'] ?? 0);
+        if ($req > 0 && $req !== (int) Session::getLoginUserID()
+            && Outbox::push($req, 'requester', $title, $dedup, 'Initiative', (int) $init['id'], mb_substr($text, 0, 480), (int) $init['entities_id'])) {
+            $n++;
+        }
+        return $n;
     }
 
     // ---------- farol calculado (não negociado) ----------
@@ -117,7 +215,37 @@ class Committee
             'decision_kind' => $kind, 'committee_date' => Db::date($in['committee_date'] ?? '') ?: Db::today(), 'users_id_owner' => max(0, (int) ($in['users_id_owner'] ?? 0)),
             'due_date' => Db::date($in['due_date'] ?? ''), 'users_id' => (int) Session::getLoginUserID(), 'decided_at' => Db::now()]);
         Audit::log('Decision', $id, 'create', ['titulo' => $title, 'tipo' => $kind], 0, $entity);
+        // ajuste ou reforço volta ao plano da iniciativa como tarefa (procedimento 2.059, 6.5)
+        if ($iid > 0 && in_array($kind, ['adjust', 'reinforce'], true)) {
+            $taskId = self::decisionToPlan($id);
+            $_SESSION['vmo_notices'][] = $taskId
+                ? 'A decisão voltou ao plano: tarefa criada na aba Tarefas da iniciativa.'
+                : 'Decisão registrada. A tarefa no plano não foi criada (iniciativa encerrada, cancelada ou sem permissão de edição); inclua o ajuste manualmente.';
+        }
         return $id;
+    }
+
+    /** Cria no plano da iniciativa a tarefa da decisão de ajuste/reforço (responsável e prazo da decisão). Devolve o id ou 0. */
+    public static function decisionToPlan(int $decisionId): int
+    {
+        global $DB;
+        $d = Db::row('decisions', $decisionId);
+        if (!$d || !(int) $d['initiatives_id'] || (int) ($d['tasks_id'] ?? 0) > 0) {
+            return (int) ($d['tasks_id'] ?? 0);
+        }
+        try {
+            $due = $d['due_date'] ?: null;
+            $start = Db::today();
+            $taskId = Task::save((int) $d['initiatives_id'], 0, [
+                'name' => 'Decisão do Comitê (' . mb_strtolower(self::DECISIONS[$d['decision_kind']] ?? 'ajuste') . '): ' . mb_substr($d['title'], 0, 200),
+                'description' => trim(($d['decision_text'] ?? '') . "\n\nOrigem: decisão do Comitê de " . Menu::date($d['committee_date'])),
+                'users_id_responsible' => (int) $d['users_id_owner'], 'planned_start' => $due && $due < $start ? $due : $start, 'planned_end' => $due, 'priority' => 4,
+            ]);
+            $DB->update(Db::t('decisions'), ['tasks_id' => $taskId], ['id' => $decisionId]);
+            return $taskId;
+        } catch (\Throwable $e) {
+            return 0;
+        }
     }
 
     public static function toggleDecision(int $id): void

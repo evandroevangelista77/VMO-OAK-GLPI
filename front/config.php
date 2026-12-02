@@ -85,6 +85,24 @@ echo "<div class='card mb-3'><div class='card-header'><h3 class='card-title'><i 
         . "<div class='small vmo-muted mt-2'>Com todos os chamados entrando pelo portal, use a primeira opção: só as ideias do portal e os chamados das categorias marcadas aparecem como pedido de iniciativa (no Dashboard, na Nuvem de Palavras e no escalonamento de requisição parada). Sem nada marcado, vale a categoria \"" . GlpiPlugin\Vmo\RequestSource::DEFAULT_CATEGORY . "\", se existir.</div>", 'Salvar origem')
     . "</div></div>";
 
+// ---- Book VMO mensal (procedimento 2.059, 6.7)
+global $DB;
+$bookSel = GlpiPlugin\Vmo\BookMailer::recipients();
+$bookOpts = '';
+foreach ($DB->request(['SELECT' => ['id', 'name', 'realname', 'firstname'], 'FROM' => 'glpi_users', 'WHERE' => ['is_active' => 1, 'is_deleted' => 0], 'ORDER' => ['realname ASC', 'firstname ASC'], 'LIMIT' => 2000]) as $u) {
+    $lbl = trim(($u['firstname'] ?? '') . ' ' . ($u['realname'] ?? '')) ?: $u['name'];
+    $bookOpts .= "<option value='" . (int) $u['id'] . "'" . (in_array((int) $u['id'], $bookSel, true) ? ' selected' : '') . '>' . Menu::e($lbl) . '</option>';
+}
+$bookLast = Settings::get('book_last', '');
+$bookNoMail = array_filter($bookSel, fn ($u) => (string) UserEmail::getDefaultForUser($u) === '');
+echo "<div class='card mb-3'><div class='card-header'><h3 class='card-title'><i class='ti ti-book me-1'></i>Book VMO mensal à diretoria</h3></div><div class='card-body'>"
+    . "<div class='small vmo-muted mb-2'>No início de cada mês a rotina <b>vmobook</b> gera o Book do mês anterior e envia o PDF por e-mail (servidor de e-mail do GLPI) a quem estiver abaixo, com aviso no Meu Painel. Iniciativas confidenciais ficam fora do anexo."
+    . ($bookLast ? ' Último envio: <b>' . Menu::e($bookLast) . '</b>.' : ' Ainda não houve envio.') . '</div>'
+    . ($bookNoMail ? "<div class='alert alert-warning py-2'>Sem e-mail cadastrado no GLPI: " . Menu::e(implode(', ', array_map(fn ($u) => GlpiPlugin\Vmo\Db::userName((int) $u), $bookNoMail))) . '. Eles recebem só o aviso no Meu Painel.</div>' : '')
+    . $form('config_book', [], $field('Destinatários (diretoria)', "<select class='form-select vmo-s2' data-ph='Escolha os destinatários' name='book_users[]' multiple>$bookOpts</select>"), 'Salvar destinatários')
+    . ($bookSel ? Menu::actionForm('book_send_now', ['return' => '/front/config.php'], "<button class='btn btn-outline-primary mt-2' onclick=\"return confirm('Enviar agora o Book do mês anterior aos destinatários?')\"><i class='ti ti-send me-1'></i>Enviar o Book agora</button>") : '')
+    . "</div></div>";
+
 echo "<div class='card mb-3'><div class='card-header'><h3 class='card-title'><i class='ti ti-flame me-1'></i>Escalonamento (plugin Escalations)</h3></div><div class='card-body'>"
     . ($escOn ? "<div class='alert alert-success py-2'>Escalations ativo: as situações abaixo viram itens de plugin <code>vmo</code> a cada rodada da rotina <b>vmonotify</b> (6 em 6 horas) e são resolvidas quando acabam. Defina quem recebe em <i>Escalations → Hierarquias → Regras</i> (origem “Item de plugin”).</div>"
         : "<div class='alert alert-warning py-2'>O plugin Escalations não está instalado ou ativo. O VMO funciona igual; instale o Escalations para escalar as situações críticas abaixo.</div>")
@@ -100,8 +118,8 @@ echo "<div class='card mb-3'><div class='card-header'><h3 class='card-title'><i 
 
 // ---- governança do portfólio
 echo "<div class='card mb-3'><div class='card-header'><h3 class='card-title'>Governança do portfólio</h3></div><div class='card-body'>"
-    . $form('config_governance', [], "<div class='vmo-grid2 vmo-cols4'>" . $field('Limite de iniciativas em execução por dono executivo', $input('wip_limit', GlpiPlugin\Vmo\Committee::wipLimit(), 'type=number min=1')) . '</div>'
-        . "<div class='mt-2'><label class='form-check'><input class='form-check-input' type='checkbox' name='oak_rules' value='1'" . (Settings::get('oak_rules', '0') === '1' ? ' checked' : '') . "><span class='form-check-label'>Exigir regras do portfólio: só aprova com dono, indicador, linha de base, meta e prazo; só entra em execução se houver vaga no limite do dono</span></label></div>", 'Salvar')
+    . $form('config_governance', [], "<div class='vmo-grid2 vmo-cols4'>" . $field('Limite de iniciativas em execução por gestor da iniciativa', $input('wip_limit', GlpiPlugin\Vmo\Committee::wipLimit(), 'type=number min=1')) . '</div>'
+        . "<div class='mt-2'><label class='form-check'><input class='form-check-input' type='checkbox' name='oak_rules' value='1'" . (Settings::get('oak_rules', '0') === '1' ? ' checked' : '') . "><span class='form-check-label'>Exigir regras do portfólio: só aprova com dono, indicador, linha de base, meta e prazo (o limite por gestor vale sempre)</span></label></div>", 'Salvar')
     . "</div></div>";
 
 // ---- pesos da priorização (comitê estratégico)

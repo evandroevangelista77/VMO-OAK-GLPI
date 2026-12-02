@@ -2,7 +2,7 @@
 
 /**
  * Painel executivo do Comitê Estratégico: indicadores-chave, saúde e fases do portfólio, pauta do comitê,
- * fila de priorização, carga por dono executivo, decisões em aberto e atas em anexo.
+ * fila de priorização, carga por gestor da iniciativa, decisões em aberto e atas em anexo.
  * Tudo parte das iniciativas que o usuário pode ver.
  */
 
@@ -48,7 +48,7 @@ $openDec = Committee::decisions(array_keys($visible), true);
 $limit = Committee::wipLimit();
 $byOwner = [];
 foreach ($running as $i) {
-    [$ok, $on] = Committee::owner($i);
+    [$ok, $on] = Committee::manager($i);
     $byOwner[$ok] ??= ['name' => $on, 'n' => 0];
     $byOwner[$ok]['n']++;
 }
@@ -91,7 +91,7 @@ echo "<div class='cm-tiles'>"
     . $tile('Atualizadas no prazo', $onTime === null ? '—' : $onTime . '%', $stale30 ? $stale30 . ' sem movimento há +30 dias' : 'nenhuma parada há +30 dias', $onTime !== null && $onTime < 70 ? '#f59e0b' : '#14b8a6', 'ti-refresh')
     . $tile('Pedem atenção', (string) count($agenda), $blocked ? $blocked . ' com bloqueio aberto' : 'sem bloqueio aberto', count($agenda) ? '#ef4444' : '#64748b', 'ti-alert-triangle')
     . $tile('Decisões em aberto', (string) count($openDec), 'da ata do comitê', count($openDec) ? '#a855f7' : '#64748b', 'ti-gavel')
-    . $tile('Donos acima do limite', (string) $overOwners, 'limite de ' . $limit . ' em execução por dono', $overOwners ? '#ef4444' : '#64748b', 'ti-users')
+    . $tile('Gestores acima do limite', (string) $overOwners, 'limite de ' . $limit . ' em execução por gestor', $overOwners ? '#ef4444' : '#64748b', 'ti-users')
     . "</div>";
 
 // ---- etapas da ficha: quantas iniciativas já têm cada etapa registrada (clique para ver quais)
@@ -261,7 +261,7 @@ foreach (array_slice($byOwner, 0, 8, true) as $o) {
 $hint = "<div class='cm-hint'>em execução / total no portfólio</div>";
 echo "<div class='row'><div class='col-lg-4'><div class='card cm-card'><div class='card-header'><h3 class='card-title'>Por perspectiva</h3></div><div class='card-body'>$persp" . ($semP ? "<div class='cm-hint'>$semP sem perspectiva definida</div>" : '') . "$hint</div></div></div>"
     . "<div class='col-lg-4'><div class='card cm-card'><div class='card-header'><h3 class='card-title'>Por faixa</h3></div><div class='card-body'>$band$hint</div></div></div>"
-    . "<div class='col-lg-4'><div class='card cm-card'><div class='card-header'><h3 class='card-title'>Carga por dono executivo</h3></div><div class='card-body'>" . ($own ?: "<div class='text-secondary'>Nenhuma iniciativa em execução.</div>") . "<div class='cm-hint'>em execução / limite acordado (vermelho = acima)</div></div></div></div></div>";
+    . "<div class='col-lg-4'><div class='card cm-card'><div class='card-header'><h3 class='card-title'>Carga por gestor da iniciativa</h3></div><div class='card-body'>" . ($own ?: "<div class='text-secondary'>Nenhuma iniciativa em execução.</div>") . "<div class='cm-hint'>em execução / limite acordado (vermelho = acima)</div></div></div></div></div>";
 
 // ---- fila de priorização e decisões em aberto
 $ranked = [];

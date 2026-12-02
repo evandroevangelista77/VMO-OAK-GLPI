@@ -438,7 +438,7 @@ $out = $count($tot['by_status'], 'rejected') + $count($tot['by_status'], 'cancel
 echo "<div class='col-lg-7'><div class='vmo-panel ex-panel'><div class='ex-head'><div><h3>Funil de evolução</h3><div class='sub'>Iniciativas que já alcançaram cada etapa e a conversão entre elas</div></div></div>"
     . "<div class='ex-funnel'>$fun</div><div class='ex-out'><span><i class='ti ti-ban'></i> Saídas do funil</span><b>$out</b><small>recusadas ou canceladas</small></div></div></div></div>";
 
-// linha 2: governança do portfólio (perspectiva, faixa, disciplina de atualização e limite por dono executivo)
+// linha 2: governança do portfólio (perspectiva, faixa, disciplina de atualização e limite por gestor da iniciativa)
 $gAll = array_filter(Access::visibleInitiatives(), fn ($r) => !$r['is_deleted']);
 $gRun = array_filter($gAll, fn ($r) => $r['status'] === 'running');
 $gActive = array_filter($gAll, fn ($r) => !in_array($r['status'], ['closed', 'cancelled', 'rejected', 'delivered', 'measuring'], true));
@@ -518,11 +518,11 @@ echo "<div class='row g-3 mb-3'>"
     . "<div class='col-lg-4'><div class='vmo-panel ex-panel'><h3>Composição do portfólio por faixa</h3><div class='sub'>Iniciativas ativas por faixa</div><div class='d-flex align-items-center gap-3'>$donut<div class='flex-fill'>$legend" . ($semBand ? "<div class='cm-hint'>$semBand sem faixa definida</div>" : '') . "</div></div></div></div>"
     . "<div class='col-lg-4'><div class='vmo-panel ex-panel'><h3>Disciplina de atualização</h3><div class='sub'>Há quanto tempo cada iniciativa em execução foi atualizada</div><div class='d-flex align-items-center gap-3'>$ring<div class='flex-fill'>$facts</div></div></div></div></div>";
 
-// ---- capacidade por dono executivo
+// ---- capacidade por gestor da iniciativa
 $limit = Committee::wipLimit();
 $byOwner = [];
 foreach ($gRun as $r) {
-    [$ok, $on, $ou] = Committee::owner($r);
+    [$ok, $on, $ou] = Committee::manager($r);
     $byOwner[$ok] ??= ['name' => $on, 'user' => $ou, 'n' => 0];
     $byOwner[$ok]['n']++;
 }
@@ -540,8 +540,8 @@ foreach ($byOwner as $ok => $o) {
     }
     $cards .= "<div class='ex-own' style='--c:" . $st[0] . "'><div class='ex-own-head'>" . ($o['user'] ? GroupView::avatar($o['user']) : GroupView::avatarName($o['name'])) . "<div class='ex-own-name'>" . $e($o['name']) . "<small>" . $e($st[1]) . "</small></div><b>$n<span>/$limit</span></b></div><div class='ex-slots'>$slots</div></div>";
 }
-echo "<div class='vmo-panel mb-3'><div class='ex-head d-flex flex-wrap align-items-end gap-3'><div><h3>Capacidade por dono executivo</h3><div class='sub'>Iniciativas em execução contra o limite acordado de $limit por dono</div></div>"
-    . "<div class='ex-chips ms-auto'><span><b>" . count($byOwner) . "</b> donos com iniciativas</span><span style='--c:#22c55e'><b>$free</b> vagas livres</span><span style='--c:#f59e0b'><b>$atLimit</b> no limite</span><span style='--c:#ef4444'><b>$over</b> acima do limite</span></div></div>"
+echo "<div class='vmo-panel mb-3'><div class='ex-head d-flex flex-wrap align-items-end gap-3'><div><h3>Capacidade por gestor da iniciativa</h3><div class='sub'>Iniciativas em execução contra o limite acordado de $limit por gestor</div></div>"
+    . "<div class='ex-chips ms-auto'><span><b>" . count($byOwner) . "</b> gestores com iniciativas</span><span style='--c:#22c55e'><b>$free</b> vagas livres</span><span style='--c:#f59e0b'><b>$atLimit</b> no limite</span><span style='--c:#ef4444'><b>$over</b> acima do limite</span></div></div>"
     . ($cards ? "<div class='ex-owners'>$cards</div>" : "<div class='text-secondary py-2'>Nenhuma iniciativa em execução.</div>") . "</div>";
 
 // linha 3: linha do tempo

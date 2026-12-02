@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.0 — 2026-12-02
+
+Aderência ao **procedimento 2.059 — Gestão de Valor e Portfólio Estratégico (Rev00)**.
+
+* **Limite por gestor da iniciativa (6.4 e 6.8)**: sempre ativo (padrão 3, em Configuração → Governança). Iniciar ou retomar a execução exige gestor definido e vaga no limite dele. A capacidade do Dashboard, a carga do Comitê, o Book e o escalonamento passam a contar por gestor da iniciativa (antes era por dono executivo/patrocinador, e o bloqueio só valia com as regras OAK ligadas).
+* **Checkpoint quinzenal completo (6.4)**: status (avanço, saúde e previsão de término, que atualiza a previsão da iniciativa), entregas, marcos em risco, riscos com ação prevista, impedimentos, até 3 próximos passos com responsável e pedido de decisão do Comitê.
+* **Solicitante informado a cada checkpoint (5 e 6.4)**: marcado por padrão, grava acompanhamento público nos chamados de origem abertos (o GLPI avisa o requerente por e-mail) e avisa o requisitante do TAP no Meu Painel.
+* **Book VMO mensal à diretoria (6.7)**: nova rotina `vmobook` envia, no início do mês, o PDF do mês anterior por e-mail aos destinatários escolhidos em Configuração → Book VMO mensal (iniciativas confidenciais ficam fora do anexo), com aviso no Meu Painel. Botão "Enviar o Book agora".
+* **Decisão de ajuste ou reforço volta ao plano (6.5)**: registrar no Comitê uma decisão "Ajustar" ou "Reforçar" cria a tarefa na aba Tarefas da iniciativa, com o responsável e o prazo da decisão.
+* **Resultado da mensuração (6.6)**: encerrar exige o valor alcançado do indicador e se o benefício foi obtido (sim, parcialmente, não), com avaliação; a ficha mostra partida, meta e alcançado. O resultado vai ao solicitante (acompanhamento no chamado de origem e Meu Painel) e ao Comitê (item em decisões em aberto para ciência, com o gestor como responsável).
+* Ficha: departamento editável no Brainstorm e botão Excluir (exclusão lógica, auditada).
+* Novo teste `tests/procedimento.php` (transação desfeita).
+
 ## 0.4.0 — 2026-11-29
 
 * **Pronto para produção com a Central de Ajuda**: novo cartão do VMO no Portal OAK pelo gancho `ajuda_apps` (atalhos Iniciativas, Requisições de iniciativa e Comitê). As ideias enviadas no portal continuam chegando sem chamado (`Intake`).

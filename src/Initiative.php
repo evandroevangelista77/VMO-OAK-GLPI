@@ -61,6 +61,9 @@ class Initiative
     /** Status de entrega (alimenta o Roadmap de integração). */
     public const DELIVERY = ['wip' => 'Em desenvolvimento', 'dev' => 'Desenvolvido', 'prod' => 'Em produção'];
 
+    /** Benefício esperado obtido? (resultado da mensuração) */
+    public const VERDICTS = ['yes' => 'Obtido', 'partial' => 'Obtido parcialmente', 'no' => 'Não obtido'];
+
     public const BANDS = ['A' => 'A - Iniciativa do plano', 'B' => 'B - Projeto transversal', 'C' => 'C - Projeto de uma área'];
     /** Critérios de priorização: campo => [rótulo, peso padrão %, descrição das notas 1 / 3 / 5]. */
     public const CRITERIA = [
@@ -447,12 +450,15 @@ class Initiative
                 throw new RuleException('Para aprovar (fase 4) preencha: ' . implode(', ', $missing) . '.');
             }
         }
-        if ($to === 'running' && $from === 'approved' && Settings::get('oak_rules', '0') === '1' && ((int) $row['users_id_sponsor'] > 0 || (int) $row['catalogs_id_owner'] > 0)) {
+        // capacidade: o gestor da iniciativa só inicia (ou retoma) se estiver abaixo do limite (procedimento 2.059, 6.4 e 6.8)
+        if ($to === 'running' && in_array($from, ['approved', 'suspended'], true)) {
+            if (!(int) $row['users_id_manager']) {
+                throw new RuleException('Defina o gestor da iniciativa (aba Iniciação) antes de iniciar a execução.');
+            }
             $limit = Committee::wipLimit();
-            $busy = countElementsInTable(self::getTable(), (int) $row['catalogs_id_owner'] > 0 ? ['catalogs_id_owner' => (int) $row['catalogs_id_owner'], 'status' => 'running', 'is_deleted' => 0, ['NOT' => ['id' => $id]]]
-                : ['users_id_sponsor' => (int) $row['users_id_sponsor'], 'status' => 'running', 'is_deleted' => 0, ['NOT' => ['id' => $id]]]);
+            $busy = countElementsInTable(self::getTable(), ['users_id_manager' => (int) $row['users_id_manager'], 'status' => 'running', 'is_deleted' => 0, ['NOT' => ['id' => $id]]]);
             if ($busy >= $limit) {
-                throw new RuleException("O dono executivo já tem $busy iniciativa(s) em execução (limite $limit). Só entra em execução se houver vaga.");
+                throw new RuleException('O gestor da iniciativa (' . Db::userName((int) $row['users_id_manager']) . ") já tem $busy iniciativa(s) em execução (limite $limit). Conclua ou suspenda uma delas, ou leve ao Comitê para repriorizar.");
             }
         }
 
@@ -521,6 +527,14 @@ class Initiative
                         throw new RuleException("Há $pending benefício(s) com horizonte de medição em andamento. Encerrar exige o fim do horizonte ou a dispensa formal do restante, com motivo.");
                     }
                     $audit['horizonte_pendente'] = $pending;
+                    // resultado da mensuração: valor alcançado do indicador comparado ao ponto de partida e à meta (procedimento 2.059, 6.6)
+                    $rv = Db::text((string) ($opts['result_value'] ?? ''), 100);
+                    $verdict = (string) ($opts['result_verdict'] ?? '');
+                    if ($rv === '' || !isset(self::VERDICTS[$verdict])) {
+                        throw new RuleException('Para encerrar, informe o valor alcançado do indicador e se o benefício esperado foi obtido (resultado da mensuração).');
+                    }
+                    $upd += ['result_value' => $rv, 'result_verdict' => $verdict, 'result_note' => Db::text((string) ($opts['result_note'] ?? ''), 4000) ?: null];
+                    $audit['resultado'] = ['alcancado' => $rv, 'beneficio' => $verdict];
                     break;
                 case 'closed>running':
                     $upd['actual_end'] = null;
@@ -552,6 +566,10 @@ class Initiative
         $label = self::STATUSES[$to][0];
         Outbox::toOwners($fresh, 'status', "{$fresh['code']}: {$label}", "status:$id:$to:" . $fresh['version']);
 
+        // resultado da mensuração vai ao solicitante e ao Comitê (procedimento 2.059, 6.6)
+        if ($from === 'measuring' && $to === 'closed') {
+            self::shareResult($fresh);
+        }
         // início do planejamento (formalização): o rascunho do TAP é composto com os dados da captura e dos critérios
         if ($to === 'draft' && $from === 'brainstorm') {
             Charter::ensure($id);
@@ -563,6 +581,36 @@ class Initiative
                 Outbox::toOwners($fresh, 'charter', "{$fresh['code']}: envie o TAP (Iniciação e Alinhamento) ao requisitante", "tap-pend:$id");
                 $_SESSION['vmo_notices'][] = 'A iniciativa começou, mas o TAP ainda não foi enviado: use a aba Iniciação e Alinhamento.';
             }
+        }
+    }
+
+    /** Texto do resultado da mensuração. */
+    public static function resultSummary(array $r): string
+    {
+        $l = ['Resultado da mensuração · ' . $r['code'] . ' · ' . $r['name']];
+        $l[] = 'Indicador: ' . ($r['indicator'] ?: '—');
+        $l[] = 'Ponto de partida: ' . ($r['baseline_value'] ?: '—') . ' · Meta: ' . ($r['target_value'] ?: '—') . ' · Alcançado: ' . ($r['result_value'] ?: '—');
+        $l[] = 'Benefício esperado: ' . (self::VERDICTS[$r['result_verdict'] ?? ''] ?? '—');
+        if (!empty($r['result_note'])) {
+            $l[] = 'Avaliação: ' . $r['result_note'];
+        }
+        $l[] = 'A iniciativa foi encerrada e a capacidade do gestor foi liberada.';
+        return implode("\n", $l);
+    }
+
+    /**
+     * Leva o resultado ao solicitante (acompanhamento nos chamados de origem + Meu Painel do requisitante do TAP) e ao Comitê
+     * (item em "decisões em aberto" para ciência, com o gestor como responsável). Nunca impede o encerramento.
+     */
+    public static function shareResult(array $r): void
+    {
+        $text = self::resultSummary($r);
+        try {
+            Committee::notifyRequesterText($r, $text, 'result:' . (int) $r['id'] . ':' . (int) $r['version'], $r['code'] . ': resultado da mensuração e encerramento');
+            Committee::addDecision(['initiatives_id' => (int) $r['id'], 'decision_kind' => 'close', 'title' => 'Ciência do resultado: ' . mb_substr($r['name'], 0, 180),
+                'decision_text' => $text, 'users_id_owner' => (int) $r['users_id_manager'], 'due_date' => date('Y-m-d', strtotime('+14 days'))]);
+        } catch (\Throwable $e) {
+            trigger_error('VMO: resultado não compartilhado: ' . $e->getMessage(), E_USER_WARNING);
         }
     }
 

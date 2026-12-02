@@ -98,6 +98,7 @@ try {
         case 'transition':
             Initiative::transition($int('id'), $str('to'), $str('comment'), [
                 'review_date' => $str('review_date'), 'forecast_end' => $str('forecast_end'), 'cancel_tasks' => !empty($p['cancel_tasks']), 'exception' => !empty($p['exception']),
+                'result_value' => $str('result_value'), 'result_verdict' => $str('result_verdict'), 'result_note' => $str('result_note'),
             ]);
             $message = 'Situação alterada para "' . Initiative::STATUSES[$str('to')][0] . '".';
             foreach ($_SESSION['vmo_notices'] ?? [] as $n) {
@@ -238,6 +239,10 @@ try {
         case 'decision_add':
             Committee::addDecision($p);
             $message = 'Decisão registrada na ata.';
+            foreach ($_SESSION['vmo_notices'] ?? [] as $n) {
+                Session::addMessageAfterRedirect(htmlspecialchars($n), false, INFO);
+            }
+            unset($_SESSION['vmo_notices']);
             break;
         case 'decision_toggle':
             Committee::toggleDecision($int('id'));
@@ -304,6 +309,16 @@ try {
             break;
 
         // ---- configuração
+        case 'config_book':
+            \GlpiPlugin\Vmo\BookMailer::save((array) ($_POST['book_users'] ?? []));
+            $message = 'Destinatários do Book salvos.';
+            break;
+        case 'book_send_now':
+            if (!Access::canConfigure()) {
+                throw \GlpiPlugin\Vmo\RuleException::denied();
+            }
+            $message = \GlpiPlugin\Vmo\BookMailer::send(true)[1];
+            break;
         case 'config_requests':
             \GlpiPlugin\Vmo\RequestSource::save($str('req_source'), (array) ($_POST['req_itilcats'] ?? []));
             break;

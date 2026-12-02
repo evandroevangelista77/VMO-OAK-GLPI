@@ -153,10 +153,26 @@ $statusCard = function () use ($init, $id, $form, $field, $input, $area, $self, 
             . "</div><div class='mt-2 d-flex flex-wrap gap-3'>"
             . "<label class='form-check'><input class='form-check-input' type='checkbox' name='cancel_tasks' value='1'><span class='form-check-label'>Cancelar as tarefas pendentes (ao cancelar)</span></label>"
             . "<label class='form-check'><input class='form-check-input' type='checkbox' name='exception' value='1'><span class='form-check-label'>Exceção: entregar com tarefas obrigatórias abertas (exige direito de aprovar)</span></label></div>";
+        if (in_array('closed', $allowed, true) && $init['status'] === 'measuring') {
+            $inner .= "<div class='vmo-sec'><i class='ti ti-ruler-measure'></i>Resultado da mensuração <span>obrigatório para encerrar; vai ao solicitante e ao Comitê</span></div><div class='row g-3'>"
+                . "<div class='col-md-3'><label class='form-label'>Indicador</label><div class='form-control vmo-ro'>" . $e($init['indicator'] ?: '—') . "</div></div>"
+                . "<div class='col-md-2'><label class='form-label'>Ponto de partida</label><div class='form-control vmo-ro'>" . $e($init['baseline_value'] ?: '—') . "</div></div>"
+                . "<div class='col-md-2'><label class='form-label'>Meta</label><div class='form-control vmo-ro'>" . $e($init['target_value'] ?: '—') . "</div></div>"
+                . "<div class='col-md-2'><label class='form-label'>Valor alcançado</label>" . $input('result_value', $init['result_value'] ?? '') . "</div>"
+                . "<div class='col-md-3'><label class='form-label'>Benefício esperado</label>" . Menu::select('result_verdict', Initiative::VERDICTS, $init['result_verdict'] ?? '', '', true) . "</div>"
+                . "<div class='col-12'><label class='form-label'>Avaliação do resultado</label>" . $area('result_note', $init['result_note'] ?? '', 2, 'O que explica o resultado e o que fica de aprendizado') . "</div></div>";
+        }
         $html .= "<div class='collapse' id='vmo-status'><div class='card mb-3 vmo-status'><div class='card-header'><h3 class='card-title'>Mudar situação</h3><div class='card-actions small text-secondary'>atual: " . $e(Initiative::STATUSES[$init['status']][0]) . "</div></div><div class='card-body'>"
             . $form('transition', ['id' => $id, 'return' => $self], $inner, 'Confirmar', 'btn-primary') . "</div></div></div>";
     } elseif ($init['status'] === 'review') {
         $html .= "<div class='alert alert-info'>Aguardando decisão do patrocinador/VMO. Quem submeteu a proposta não pode decidir sobre ela.</div>";
+    }
+    if ($init['status'] === 'closed' && !empty($init['result_verdict'])) {
+        $vc = ['yes' => '#22c55e', 'partial' => '#f59e0b', 'no' => '#ef4444'][$init['result_verdict']] ?? '#94a3b8';
+        $html .= "<div class='card mb-3' style='border-left:4px solid $vc'><div class='card-body'><div class='d-flex flex-wrap gap-4 align-items-center'><b><i class='ti ti-ruler-measure me-1'></i>Resultado da mensuração</b>"
+            . Menu::badge(Initiative::VERDICTS[$init['result_verdict']] ?? '', $vc)
+            . "<span>Indicador: <b>" . $e($init['indicator'] ?: '—') . "</b></span><span>Partida: <b>" . $e($init['baseline_value'] ?: '—') . "</b></span><span>Meta: <b>" . $e($init['target_value'] ?: '—') . "</b></span><span>Alcançado: <b>" . $e($init['result_value'] ?: '—') . "</b></span></div>"
+            . (!empty($init['result_note']) ? "<div class='mt-2 small'>" . nl2br($e($init['result_note'])) . '</div>' : '') . "</div></div>";
     }
     if (!empty($init['status_reason'])) {
         $html .= "<div class='card mb-3'><div class='card-body'><b>Última justificativa:</b> " . nl2br($e($init['status_reason'])) . "</div></div>";
@@ -801,22 +817,49 @@ if ($tab === 'monitor') {
 // ================================================================ CHECKPOINTS
 if ($tab === 'monitor') {
     $cps = Committee::checkpoints($id);
-    echo "<div class='card mb-3'><div class='card-header'><h3 class='card-title'>Checkpoints quinzenais</h3><div class='ms-auto text-secondary small'>Um registro por quinzena: duas quinzenas sem atualização levam a iniciativa à pauta do comitê.</div></div><div class='table-responsive'><table class='table table-vcenter card-table'><thead><tr><th>Data</th><th>Quem reportou</th><th>Avanço</th><th>Saúde declarada</th><th>O que avançou</th><th>Bloqueio ou risco</th><th>Ação necessária</th><th>Comitê?</th></tr></thead><tbody>";
+    $cpCell = function (array $c) use ($e): string {
+        $parts = [];
+        foreach (['advanced' => 'Entregas', 'deadline_risk' => 'Marcos em risco', 'risks' => 'Riscos', 'blocker' => 'Impedimentos'] as $f => $t) {
+            if (!empty($c[$f])) {
+                $parts[] = "<div><span class='vmo-muted small'>$t:</span> " . nl2br($e($c[$f])) . '</div>';
+            }
+        }
+        return implode('', $parts) ?: '—';
+    };
+    echo "<div class='card mb-3'><div class='card-header'><h3 class='card-title'>Checkpoints quinzenais</h3><div class='ms-auto text-secondary small'>A cada 15 dias o gestor reúne a área solicitante, registra aqui e leva ao Comitê o que precisa de decisão.</div></div><div class='table-responsive'><table class='table table-vcenter card-table'><thead><tr><th>Data</th><th>Status</th><th>Entregas, prazos, riscos e impedimentos</th><th>Previsão</th><th>Próximos passos</th><th>Comitê?</th></tr></thead><tbody>";
     foreach ($cps as $c) {
         $fd = $c['farol_declared'];
-        echo "<tr><td>" . $e(Menu::date($c['checkpoint_date'])) . "</td><td>" . $e(Db::userName((int) $c['users_id'])) . "</td><td>" . ($c['progress'] === null ? '—' : number_format((float) $c['progress'], 0) . '%') . "</td><td>" . ($fd ? Menu::badge(Committee::SIGNALS[$fd], Committee::FAROL[$fd][1]) : '—') . "</td>"
-            . "<td>" . nl2br($e($c['advanced'])) . "</td><td>" . ($c['has_block'] ? "<span class='badge bg-danger-lt'>bloqueio</span> " : '') . nl2br($e($c['blocker'])) . "</td><td>" . nl2br($e($c['action_needed'])) . "</td><td>" . ($c['needs_committee'] ? 'Sim' : 'Não') . "</td></tr>";
+        $steps = Committee::steps($c);
+        $stepsHtml = $steps ? implode('', array_map(fn ($s) => "<div>• " . $e($s['a']) . ($s['u'] ? " <span class='vmo-muted small'>(" . $e(Db::userName((int) $s['u'])) . ')</span>' : '') . '</div>', $steps)) : nl2br($e($c['action_needed']));
+        echo "<tr><td class='text-nowrap'>" . $e(Menu::date($c['checkpoint_date'])) . "<div class='vmo-muted small'>" . $e(Db::userName((int) $c['users_id'])) . "</div></td>"
+            . "<td class='text-nowrap'>" . ($c['progress'] === null ? '—' : number_format((float) $c['progress'], 0) . '%') . '<br>' . ($fd ? Menu::badge(Committee::SIGNALS[$fd], Committee::FAROL[$fd][1]) : '') . ($c['has_block'] ? " <span class='badge bg-danger-lt'>bloqueio</span>" : '') . "</td>"
+            . "<td>" . $cpCell($c) . "</td><td class='text-nowrap'>" . $e(Menu::date($c['forecast_end'] ?? null)) . "</td><td>" . ($stepsHtml ?: '—') . "</td><td>" . ($c['needs_committee'] ? 'Sim' : 'Não') . "</td></tr>";
     }
     if (!$cps) {
-        echo "<tr><td colspan='8' class='text-center text-secondary py-4'>Nenhum checkpoint registrado.</td></tr>";
+        echo "<tr><td colspan='6' class='text-center text-secondary py-4'>Nenhum checkpoint registrado.</td></tr>";
     }
     echo "</tbody></table></div></div>";
     if (Access::canUpdate()) {
-        $inner = "<div class='vmo-grid2 vmo-cols4'>" . $field('Data', $input('checkpoint_date', Db::today(), "type='date'")) . $field('% de avanço', $input('progress', '', 'inputmode=decimal'))
-            . $field('Saúde declarada', Menu::select('farol_declared', Committee::SIGNALS, '', '', true))
-            . $field('Decisão do comitê', "<label class='form-check'><input class='form-check-input' type='checkbox' name='needs_committee' value='1'><span class='form-check-label'>Precisa de decisão do comitê</span></label>")
-            . "</div><div class='vmo-grid2 vmo-cols4 mt-3'>" . $field('O que avançou na quinzena', $area('advanced', '', 3), 'vmo-span2') . $field('Bloqueio ou risco', $area('blocker', '', 3))
-            . $field('Ação necessária', $area('action_needed', '', 3)) . "</div><div class='mt-2'><label class='form-check'><input class='form-check-input' type='checkbox' name='has_block' value='1'><span class='form-check-label'>Há bloqueio aberto (deixa a saúde em atenção)</span></label></div>";
+        $stepRows = '';
+        for ($k = 0; $k < 3; $k++) {
+            $stepRows .= "<div class='col-md-8'>" . $input("ns_action[$k]", '', "placeholder='Ação " . ($k + 1) . "'") . "</div><div class='col-md-4'>" . Menu::userPicker("ns_user[$k]") . '</div>';
+        }
+        $hasReq = (int) (Charter::forInitiative($id)['requester_users_id'] ?? 0) > 0 || (bool) array_filter(ItemLink::forInitiative($id), fn ($l) => ($l['itemtype'] ?? '') === 'Ticket');
+        $inner = "<div class='vmo-sec'><i class='ti ti-activity'></i>Status <span>avanço, saúde e previsão de término</span></div><div class='row g-3'>"
+            . "<div class='col-md-3'><label class='form-label'>Data</label>" . $input('checkpoint_date', Db::today(), "type='date'") . "</div>"
+            . "<div class='col-md-3'><label class='form-label'>% de avanço</label>" . $input('progress', '', 'inputmode=decimal') . "</div>"
+            . "<div class='col-md-3'><label class='form-label'>Saúde declarada</label>" . Menu::select('farol_declared', Committee::SIGNALS, '', '', true) . "</div>"
+            . "<div class='col-md-3'><label class='form-label'>Previsão de término</label>" . $input('forecast_end', $init['forecast_end'] ?: $init['planned_end'] ?: '', "type='date'") . "</div></div>"
+            . "<div class='vmo-sec'><i class='ti ti-calendar-event'></i>Quinzena <span>entregas, prazos, riscos e impedimentos</span></div><div class='row g-3'>"
+            . "<div class='col-md-6'><label class='form-label'>Entregas: o que foi concluído e marcos atingidos</label>" . $area('advanced', '', 3) . "</div>"
+            . "<div class='col-md-6'><label class='form-label'>Prazos: marcos em risco de atraso</label>" . $area('deadline_risk', '', 3) . "</div>"
+            . "<div class='col-md-6'><label class='form-label'>Riscos identificados e ação prevista</label>" . $area('risks', '', 3) . "</div>"
+            . "<div class='col-md-6'><label class='form-label'>Impedimentos: bloqueios e o que é preciso para removê-los</label>" . $area('blocker', '', 3)
+            . "<label class='form-check mt-1'><input class='form-check-input' type='checkbox' name='has_block' value='1'><span class='form-check-label'>Há bloqueio aberto (deixa a saúde em atenção)</span></label></div></div>"
+            . "<div class='vmo-sec'><i class='ti ti-list-check'></i>Próximos passos <span>ação e responsável por cada uma</span></div><div class='row g-2'>$stepRows</div>"
+            . "<div class='d-flex flex-wrap gap-4 mt-3'><label class='form-check'><input class='form-check-input' type='checkbox' name='needs_committee' value='1'><span class='form-check-label'>Precisa de decisão do Comitê</span></label>"
+            . "<label class='form-check'><input class='form-check-input' type='checkbox' name='notify_requester' value='1'" . ($hasReq ? ' checked' : ' disabled') . "><span class='form-check-label'>Informar o solicitante"
+            . ($hasReq ? " <span class='vmo-muted small'>(acompanhamento no chamado de origem e aviso no Meu Painel do requisitante)</span>" : " <span class='vmo-muted small'>(sem chamado de origem nem requisitante no TAP)</span>") . "</span></label></div>";
         echo "<details class='card mb-3 vmo-new'><summary class='card-header'><h3 class='card-title'><i class='ti ti-plus me-1'></i>Novo checkpoint</h3></summary><div class='card-body'>" . $form('checkpoint_add', ['initiatives_id' => $id, 'return' => $self . '&tab=monitor'], $inner, 'Registrar checkpoint') . "</div></details>";
     }
 }

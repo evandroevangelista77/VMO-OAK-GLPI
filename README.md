@@ -74,7 +74,7 @@ resolve quando elas acabam. Hierarquia e níveis são definidos em *Escalations 
 | `assinatura_pendente` | TAP enviado sem a assinatura de algum signatário após N dias | 2 |
 | `proposta_parada` | Em Qualificação esperando decisão há mais de N dias | 3 |
 | `requisicao_parada` | Chamado novo de requisição sem triagem há mais de N dias | 2 |
-| `dono_acima_limite` | Dono com mais iniciativas em execução do que o limite | 3 |
+| `dono_acima_limite` | Gestor da iniciativa com mais iniciativas em execução do que o limite | 3 |
 
 Os prazos (N) e o liga/desliga ficam em *VMO → Configuração → Escalonamento*, onde também há o botão **Escalonar agora**.
 
@@ -99,6 +99,7 @@ Ninguém ganha aprovação, validação, finanças ou configuração implicitame
 * **Acesso antes de somar (RN09):** listas, dashboard e relatórios partem das iniciativas visíveis; sem o direito financeiro os valores somem; acesso direto a registro restrito devolve 404.
 * **Dado ausente nunca vira zero:** "sem dado", "não aplicável", "desatualizado". Moedas diferentes só se somam com taxa registrada (data e fonte); sem taxa, totais separados.
 * **Concorrência:** controle otimista de versão (conflito explícito, sem sobrescrita silenciosa); dependências e transições são revalidadas na gravação; dependência com ciclo é rejeitada de forma atômica.
+* **Procedimento 2.059:** no máximo N iniciativas em execução por gestor (padrão 3; iniciar ou retomar exige vaga); checkpoint quinzenal com status, entregas, prazos, riscos, impedimentos, próximos passos com responsável e decisão do Comitê, informando o solicitante; Book VMO mensal por e-mail à diretoria (rotina `vmobook`).
 * **Auditoria:** trilha só de inserção, com ator, ação, antes/depois, versão e correlação por requisição; retenção configurável.
 
 ## Testes
@@ -108,6 +109,7 @@ php tests/calc.php                                                             #
 sudo -u www-data env GLPI_ROOT=/var/www/glpi php tests/smoke.php               # regras de negócio (cenários CA01–CA13)
 sudo -u www-data env GLPI_ROOT=/var/www/glpi php tests/pages.php               # renderiza todas as telas (cria e remove uma iniciativa de teste)
 sudo -u www-data env GLPI_ROOT=/var/www/glpi php tests/escalation.php          # detecta as 10 situações do escalonamento (cria e remove dados de teste)
+sudo -u www-data env GLPI_ROOT=/var/www/glpi php tests/procedimento.php        # regras do procedimento 2.059 (transação desfeita)
 ```
 
 Rodam no GLPI 11 e no 12 com o mesmo código (as classes de domínio não herdam do núcleo; só a base de direitos tem uma declaração por versão).

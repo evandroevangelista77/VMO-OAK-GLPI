@@ -135,7 +135,7 @@ function plugin_vmo_install(): bool
             PRIMARY KEY (`id`), UNIQUE KEY `uniq` (`initiatives_id`,`itemtype`,`items_id`)",
         // checkpoint quinzenal por iniciativa: memória do portfólio e base do histórico de farol
         'checkpoints' => "$id, `initiatives_id` $int, `checkpoint_date` date NOT NULL, `users_id` $int, `progress` decimal(7,3) DEFAULT NULL, `farol_declared` varchar(10) DEFAULT NULL,
-            `advanced` text, `blocker` text, `has_block` tinyint NOT NULL DEFAULT 0, `action_needed` text, `needs_committee` tinyint NOT NULL DEFAULT 0, `date_creation` timestamp NULL DEFAULT NULL,
+            `advanced` text, `blocker` text, `has_block` tinyint NOT NULL DEFAULT 0, `action_needed` text, `needs_committee` tinyint NOT NULL DEFAULT 0, `forecast_end` date DEFAULT NULL, `deadline_risk` text, `risks` text, `next_steps` text, `date_creation` timestamp NULL DEFAULT NULL,
             PRIMARY KEY (`id`), KEY `initiatives_id` (`initiatives_id`,`checkpoint_date`)",
         // atas do comitê (arquivo anexo): o conteúdo fica em files/_plugins/vmo/atas, fora do endereço público, com nome aleatório
         'minutes' => "$id, `entities_id` $int, `meeting_date` date NOT NULL, `title` varchar(255) NOT NULL, `notes` text, `original_name` varchar(255) NOT NULL, `stored_name` varchar(80) NOT NULL,
@@ -210,6 +210,11 @@ function plugin_vmo_install(): bool
         'mode'    => CronTask::MODE_EXTERNAL,
         'state'   => CronTask::STATE_WAITING,
     ]);
+    CronTask::register('GlpiPlugin\\Vmo\\Jobs', 'vmobook', DAY_TIMESTAMP, [
+        'comment' => 'VMO: envia o Book do mês anterior à diretoria (uma vez por mês)',
+        'mode'    => CronTask::MODE_EXTERNAL,
+        'state'   => CronTask::STATE_WAITING,
+    ]);
     CronTask::register('GlpiPlugin\\Vmo\\Jobs', 'vmoretention', DAY_TIMESTAMP, [
         'comment' => 'VMO: expira relatórios gerados e trilha de auditoria conforme a retenção configurada',
         'mode'    => CronTask::MODE_EXTERNAL,
@@ -263,7 +268,11 @@ function plugin_vmo_install(): bool
             }
         }
     }
-    foreach ([['risks', 'tasks_id', "int $sign NOT NULL DEFAULT 0"], ['risks', 'delivery', 'varchar(255) NULL'], ['minutes', 'section', 'varchar(12) NULL']] as [$tbl, $col, $def]) {
+    foreach ([['risks', 'tasks_id', "int $sign NOT NULL DEFAULT 0"], ['risks', 'delivery', 'varchar(255) NULL'], ['minutes', 'section', 'varchar(12) NULL'],
+        // checkpoint quinzenal completo (procedimento 2.059, 6.4): prazos, riscos e próximos passos com responsável
+        ['checkpoints', 'forecast_end', 'date NULL'], ['checkpoints', 'deadline_risk', 'text NULL'], ['checkpoints', 'risks', 'text NULL'], ['checkpoints', 'next_steps', 'text NULL'],
+        // decisão de ajuste/reforço vira tarefa no plano (6.5); resultado da mensuração no encerramento (6.6)
+        ['decisions', 'tasks_id', "int $sign NOT NULL DEFAULT 0"], ['initiatives', 'result_value', 'varchar(100) NULL'], ['initiatives', 'result_verdict', 'varchar(10) NULL'], ['initiatives', 'result_note', 'text NULL']] as [$tbl, $col, $def]) {
         if (!$DB->fieldExists(Db::t($tbl), $col)) {
             $DB->doQuery("ALTER TABLE `" . Db::t($tbl) . "` ADD COLUMN `$col` $def");
         }

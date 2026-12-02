@@ -13,7 +13,7 @@ use Glpi\Plugin\Hooks;
 use GlpiPlugin\Vmo\Access;
 use GlpiPlugin\Vmo\Menu;
 
-define('PLUGIN_VMO_VERSION', '0.4.0');
+define('PLUGIN_VMO_VERSION', '0.5.0');
 define('PLUGIN_VMO_MIN_GLPI', '11.0.0');
 define('PLUGIN_VMO_MAX_GLPI', '12.0.99');
 
